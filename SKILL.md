@@ -1,7 +1,7 @@
 ---
 name: gbro-collage-broll
-description: 将约 5 秒口播文稿、观点句或抽象概念做成高级 editorial halftone paper-collage / 半调纸拼贴 B-roll。用户说“collage b-roll”“纸拼贴 b-roll”“半调拼贴”“拼贴风格配画面”“用这段文稿做拼贴动画”“gbro-collage-broll”，或希望把一句文稿转成拼贴视觉隐喻时，必须使用此 skill。强制采用三阶段审批：先只提视觉隐喻，用户确认后才生成彩色拼贴静帧，静帧再次确认后才默认调用 Gemini Omni Flash 生成首尾帧组装动画。默认视频模型固定为 gemini-omni-flash-preview，不再默认使用 Veo；只有用户明确指定其他模型时才切换。
-compatibility: 在 Codex 环境运行（Gate 2 依赖内置 image_gen）。视频生成脚本已随本 skill 自带（scripts/generate_video.py），另需 Python >= 3.10、google-genai >= 2.10.0、已配置的 GEMINI_API_KEY，以及 ffmpeg / ffprobe。首次使用先按「首次使用：环境自检」完成配置。
+description: 将约 5 秒口播文稿、观点句或抽象概念做成高级 editorial halftone paper-collage / 半调纸拼贴 B-roll，并交付可直接粘贴到 Gemini Omni Flash 的首尾帧动画提示词。用户说“collage b-roll”“纸拼贴 b-roll”“半调拼贴”“拼贴风格配画面”“用这段文稿做拼贴动画”“gbro-collage-broll”，或希望把一句文稿转成拼贴视觉隐喻时，必须使用此 skill。强制采用三阶段审批：先只提视觉隐喻，用户确认后才生成彩色拼贴静帧，静帧再次确认后只输出 Omni 所需的提示词和参考帧说明。绝不调用 Gemini Omni Flash、Veo 或任何视频生成 API。
+compatibility: 在 Codex 环境运行（Gate 2 依赖内置 image_gen）。Gate 3 只产出 Omni 提示词和参考帧说明，不需要 GEMINI_API_KEY、google-genai、Python 或 ffmpeg。
 ---
 
 # gbro Collage B-roll
@@ -12,47 +12,9 @@ compatibility: 在 Codex 环境运行（Gate 2 依赖内置 image_gen）。视�
 
 1. 只设计视觉隐喻，等待用户确认
 2. 只生成最终静帧，等待用户确认
-3. 自动调用 Gemini Omni Flash 生成视频并完成 QA
+3. 交付可直接用于 Gemini Omni Flash 的动画提示词和参考帧说明
 
-这两个确认闸门是工作流的一部分。它们让用户把注意力放在审美和方向上，同时避免错误隐喻或错误静帧直接消耗视频生成成本。
-
-## 首次使用：环境自检
-
-每次触发本 skill 时，进入 Gate 1 之前先运行自检脚本：
-
-```bash
-bash <本skill目录>/scripts/check_setup.sh
-```
-
-全部通过则直接开始 Gate 1，不要向用户重复配置信息。任何一项失败时，视为首次使用：不进入 Gate 1，先向用户输出下面的配置指南（只列出缺失项），等用户确认配置完成后重新自检。
-
-### 配置指南（按缺失项输出）
-
-1. **GEMINI_API_KEY 未设置**
-   到 [Google AI Studio](https://aistudio.google.com/apikey) 创建 API key，然后写入 shell 配置：
-
-   ```bash
-   echo 'export GEMINI_API_KEY="你的key"' >> ~/.zshrc && source ~/.zshrc
-   ```
-
-   注意：视频生成按量计费，由这个 key 对应的 Google 账号承担。
-
-2. **ffmpeg / ffprobe 缺失**
-   macOS：`brew install ffmpeg`；Debian/Ubuntu：`sudo apt install ffmpeg`。
-
-3. **Python 环境缺失或版本过旧**（需要 >= 3.10）
-   macOS：`brew install python3`；或从 python.org 安装。
-
-4. **共享 venv 未创建**（google-genai >= 2.10.0）
-   征得用户同意后自动创建，无需用户手动操作：
-
-   ```bash
-   python3 -m venv ~/hyperframes-projects/.omni-venv
-   ~/hyperframes-projects/.omni-venv/bin/python -m pip install --upgrade "google-genai>=2.10.0" "httpx[socks]"
-   ```
-
-5. **不在 Codex 环境 / 没有内置 image_gen**
-   Gate 2 的静帧生成依赖 Codex 内置 `image_gen` 工具。在其他 agent 环境下运行时，向用户说明需要自行提供等效的图片生成方式（或手动提供静帧图片后从 Gate 2 确认继续）。
+这两个确认闸门是工作流的一部分。它们让用户把注意力放在审美和方向上，并确保交给 Omni 的参考帧和提示词准确无误。
 
 ## 强制审批协议
 
@@ -81,15 +43,11 @@ bash <本skill目录>/scripts/check_setup.sh
 
 如果用户只确认部分静帧，只让通过的条目进入 Gate 3；需要修改的静帧先重生并重新确认。
 
-### Gate 3：视频生成
+### Gate 3：Omni 提示词交付
 
-静帧确认后，不再询问使用哪个视频模型，直接使用本 skill 自带的 `scripts/generate_video.py`，默认调用：
+静帧确认后，为每条已通过的静帧准备一份可复制的 Gemini Omni Flash 首尾帧动画提示词。说明用户应将纯色空场作为 Image 1、确认过的拼贴静帧作为 Image 2 上传到 Omni，再粘贴该提示词。
 
-```text
-gemini-omni-flash-preview
-```
-
-只有用户明确指定其他视频模型时，才覆盖这个默认值。不要自动调用 Veo，也不要把模型选择再抛给用户。
+绝不调用 Gemini Omni Flash、Veo 或任何视频生成 API；不要检查或要求 API key，不要安装依赖，不要创建视频、contact sheet 或 QA 成片。用户自行在 Omni 中生成和下载视频。
 
 ## 成功标准
 
@@ -101,12 +59,12 @@ gemini-omni-flash-preview
 - 所有纸片有清晰裁切边、奶油白 keyline、低透明度柔和阴影和纸张颗粒
 - 动作是 assemble-from-empty，而不是轻微漂移、晃动或慢 zoom
 - 无字幕、无口播全文、无 logo、无水印、无 UI
-- 默认交付 9:16、5 秒、720×1280、24fps、无声 MP4
+- 默认提示词规格为 9:16、5 秒、720×1280、24fps、无声；最终视频由用户在 Omni 中生成
 
 ## 什么时候不要用
 
 - 需要精确控制图层、遮挡、镜头穿越或可编辑时间线：改用分层动画工具（如 HyperFrames 类 HTML 渲染视频方案）
-- 只需要视频提示词，不需要生成成片：直接写 prompt 即可，不用走本流程
+- 只需要视频提示词、不需要静帧：可直接写 prompt，不必走完整流程
 - 需要真实人物产品广告或口播演员：不要走本拼贴流程
 - 用户明确要可逐层修改的透明素材：本 skill 默认不拆透明图层
 
@@ -125,25 +83,14 @@ gemini-omni-flash-preview
 ├── brief.md
 ├── visual-spec.json
 ├── imagegen-prompts.md
-├── omni-jobs.json
 ├── gate2-qa.md
-├── gate3-qa.md
 ├── still-contact-sheet.jpg
-├── omni-contact-sheet-all.jpg
-├── video-first-frame-all.jpg
-├── end-frame-comparison-all.jpg
 ├── 01-概念名/
 │   ├── omni-prompt.txt
 │   ├── frames/
 │   │   ├── last-frame-original.png
-│   │   ├── first-frame.png
-│   │   └── last-frame.png
-│   └── omni/run-v01/
-│       ├── final-5s.mp4
-│       ├── final-5s-noaudio.mp4
-│       ├── contact-sheet.jpg
-│       ├── video-last-frame.jpg
-│       └── end-frame-comparison.jpg
+│   │   └── first-frame.png
+│   └── omni-instructions.md
 └── 02-概念名/...
 ```
 
@@ -250,26 +197,15 @@ Avoid: no typography, no readable letters, no numerals, no logos, no watermark, 
 
 如果用户要求重生部分静帧，重生后生成 `still-contact-sheet-v2.jpg`（后续轮次递增 v3、v4…），保留旧版 contact sheet 不覆盖，方便对比。
 
-## Phase 3：用 Omni Flash 生成视频
+## Phase 3：交付 Omni Flash 提示词
 
-### 1. 准备首尾帧
+静帧确认后，不生成视频。为每个已通过条目创建 `<item>/omni-prompt.txt` 和 `<item>/omni-instructions.md`，在回复中直接给出可复制的 prompt。
 
-保留 imagegen 原图，再统一尾帧：
+### 1. 准备参考帧说明
 
-```bash
-ffmpeg -y -i <item>/frames/last-frame-original.png \
-  -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" \
-  <item>/frames/last-frame.png
-```
+保留已确认的静帧作为 **Image 2（完成尾帧）**。另准备一张与其完全相同底色、9:16 的纯色空纸面作为 **Image 1（空白首帧）**。如当前环境可以生成或导出图片，可将二者保存为 `<item>/frames/first-frame.png` 和 `<item>/frames/last-frame-original.png`；否则清楚说明两张图各自应是什么，由用户自行准备。
 
-首帧默认是与尾帧相同底色的纯色空纸面：
-
-```bash
-ffmpeg -y -f lavfi -i color=c=0x<HEX>:s=1080x1920 \
-  -frames:v 1 <item>/frames/first-frame.png
-```
-
-如果用户明确要求不从完全空白开始，首帧才保留一个基础物件。
+除非用户明确要求从基础物件开始，否则 Image 1 必须是完全空白的色场。
 
 ### 2. 写 Omni 动画 prompt
 
@@ -293,110 +229,33 @@ No scene cuts, no camera movement, no zoom, no morphing, no new objects, no text
 
 每条 prompt 都要明确 Image 1 是空首帧、Image 2 是确认过的完成帧。最终构图必须贴近 Image 2，不让模型自由改造尾帧。
 
-### 3. 检查 Omni 运行环境
+### 3. 用户在 Omni 中使用
 
-使用实际运行脚本的 Python 解释器检查 `google-genai` 版本。需要 `>= 2.10.0`。
+向用户交付以下简短说明：
 
-如果系统 Python 版本过旧或属于 externally managed environment，不要使用 `--break-system-packages`。使用共享隔离环境 `~/hyperframes-projects/.omni-venv/`——已存在就直接复用，只在不存在时创建，不要在每个项目内新建 `.venv`：
+1. 在 Gemini Omni Flash 新建视频生成任务。
+2. 上传 Image 1（空白首帧）和 Image 2（确认过的完成尾帧），顺序不可颠倒。
+3. 粘贴 `omni-prompt.txt` 的完整内容，设为 9:16、5 秒、24fps、无声（若 Omni 界面提供这些选项）。
+4. 由用户自行点击生成、审阅和下载成片。
 
-```bash
-[ -x ~/hyperframes-projects/.omni-venv/bin/python ] || {
-  python3 -m venv ~/hyperframes-projects/.omni-venv
-  ~/hyperframes-projects/.omni-venv/bin/python -m pip install --upgrade "google-genai>=2.10.0" "httpx[socks]"
-}
-```
+不要代替用户调用 Omni，也不要要求、读取或记录 `GEMINI_API_KEY`。
 
-确认 `GEMINI_API_KEY` 已设置，但不要输出或记录密钥内容。
+## 提示词 QA
 
-### 4. 批量调用 Gemini Omni Flash
+交付前检查：
 
-创建 `omni-jobs.json`。每个 job 使用两张图片做关键帧插值：
-
-```json
-{
-  "prompt": "<omni prompt>",
-  "image": [
-    "<item>/frames/first-frame.png",
-    "<item>/frames/last-frame.png"
-  ],
-  "output": "<item>/omni/run-v01/final-5s.mp4",
-  "aspect_ratio": "9:16",
-  "duration": 5
-}
-```
-
-使用本 skill 自带脚本：
-
-```bash
-~/hyperframes-projects/.omni-venv/bin/python \
-  <本skill目录>/scripts/generate_video.py \
-  --batch <project>/omni-jobs.json \
-  --concurrency 3
-```
-
-脚本默认模型即 `gemini-omni-flash-preview`。如果出现 legacy Interactions API schema 错误，说明用错了旧 SDK；切换到共享环境 `~/hyperframes-projects/.omni-venv/bin/python` 后重试，不要退回 Veo。
-
-### 5. 强制无声交付
-
-即使 prompt 已写 `no sound`，仍用 ffmpeg 输出零音轨版本：
-
-```bash
-ffmpeg -y -i <run>/final-5s.mp4 \
-  -map 0:v:0 -c:v copy -an \
-  <run>/final-5s-noaudio.mp4
-```
-
-默认交付 `final-5s-noaudio.mp4`，保留原始 `final-5s.mp4` 作为中间产物。
-
-## 视频 QA
-
-不要只看尾帧，必须检查组装过程和最终落位。
-
-### Contact sheet
-
-```bash
-ffmpeg -y -i <run>/final-5s-noaudio.mp4 \
-  -vf "fps=1,scale=270:480,tile=5x1" \
-  -frames:v 1 <run>/contact-sheet.jpg
-```
-
-通过标准：
-
-- 首帧接近纯色空场；边缘轻微提前露出纸片可以接受
-- 中段能看到结构、人物或卡片逐步进入，而不是整体淡入
-- 没有切镜、zoom、3D 化或写实场景漂移
-- 没有假字、logo、水印或 UI
-- 最终帧与确认静帧一致；轻微姿态或细节漂移（如人物姿势微变、小零件增减）只要不影响隐喻语义即可判通过，不要为此重跑
-- 成片为 720×1280、24fps、5 秒、零音轨
-
-另外抽取视频末帧，与确认静帧并排生成 `end-frame-comparison.jpg`。批量项目再合并三张总览图：
-
-- `omni-contact-sheet-all.jpg`：全部成片逐秒抽帧
-- `video-first-frame-all.jpg`：全部成片实际首帧，验证真的从空色场开始
-- `end-frame-comparison-all.jpg`：确认静帧与视频末帧并排对照
-
-逐条 QA 结论（含带瑕疵通过的判定理由）写入 `<project>/gate3-qa.md`。
-
-### 常见问题
-
-- 首帧边缘提前露出：轻微可接受；严格空场需求改用 HyperFrames 补前段
-- 组装感弱：缩短元素数量，并把 prompt 改为明确的逐件 slide in / snap into place 顺序
-- 尾帧漂移：强化 “Image 2 is the exact completed last frame” 和 “End by holding the supplied completed composition”
-- 出现假字：先回到静帧重生，不要直接用视频 prompt 修补
-- 个别视频失败：只重跑对应 job，不要重跑已经通过的条目
+- 明确指明两张参考图的顺序和用途
+- 动作是逐件 assemble-from-empty，而不是整体淡入
+- 保留确认静帧的构图、色场、纸张材质与半调质感
+- 明确禁止切镜、镜头运动、变形、新物体、文字、logo、UI 和声音
+- 每个条目都有独立可复制的完整提示词
 
 ## 默认交付
 
 向用户交付：
 
-- 每条 `<item>/omni/run-v01/final-5s-noaudio.mp4`
-- 每条 contact sheet
-- 批量总 contact sheet
-- 最终帧对照图
+- 每条 `<item>/omni-prompt.txt`
+- 每条 `<item>/omni-instructions.md`（两张参考图说明与使用步骤）
 - 一句说明每条文稿如何转成视觉隐喻
 
-如果成片问题来自 Omni 的快速生成限制，直接说明；只有需要精确图层控制时，才建议切换到 HyperFrames。
-
-## 旧 Veo 脚本
-
-目录中的 `scripts/generate_veo_first_last.py` 仅为旧项目兼容保留。不要在默认流程中调用它。只有用户明确要求 Veo 时才使用。
+本 skill 不交付视频、不生成 contact sheet、不运行视频 QA。旧的 Omni/Veo 脚本仅作历史兼容保留，默认流程绝不调用它们。

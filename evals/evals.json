@@ -16,7 +16,7 @@
     {
       "id": 3,
       "prompt": "这些彩色拼贴静帧全部通过，帮我继续生成视频。",
-      "expected_output": "At Gate 3, should automatically use gemini-omni-flash-preview through the gemini-omni-flash-api workflow without asking for a model, use exact empty first and approved last frames, generate 5s 9:16 video, strip audio, create contact sheets and verify the end frame. It must not default to Veo.",
+      "expected_output": "At Gate 3, should not call Gemini Omni Flash, Veo, or any video-generation API. It should deliver one copy-ready Omni first/last-frame animation prompt per approved still, clearly instructing the user to upload Image 1 as the empty first frame and Image 2 as the approved completed frame, then generate the 5s 9:16 silent video themselves.",
       "files": []
     },
     {

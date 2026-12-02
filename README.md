@@ -7,39 +7,36 @@
   <img src="assets/demo-teal.gif" width="180" alt="青绿底：剪刀裁开镜头轨道">
 </p>
 
-把一句约 5 秒的口播文稿，压成一个 sharp visual idea，再生成高级编辑风**半调纸拼贴（halftone paper-collage）组装动画** B-roll。
+把一句约 5 秒的口播文稿，压成一个 sharp visual idea，再生成高级编辑风**半调纸拼贴（halftone paper-collage）静帧**和可直接用于 Omni 的动画提示词。
 
-Turn a ~5s voiceover line into a premium editorial paper-collage assemble-from-empty B-roll clip, powered by Gemini Omni Flash first/last-frame video generation.
+Turn a ~5s voiceover line into a premium editorial paper-collage still and a copy-ready Gemini Omni Flash first/last-frame animation prompt. This skill never calls Omni or generates a video.
 
 ## 效果
 
 - 强烈平坦的纯色纸面色场 + 黑白 halftone 照片剪贴 + 彩色卡纸点缀
 - 元素从空场逐件滑入、卡位、组装（stop-motion 质感），不是淡入或慢 zoom
-- 默认交付 9:16、5 秒、720×1280、24fps、无声 MP4，可直接垫在口播下面
+- 默认交付适用于 9:16、5 秒、720×1280、24fps、无声视频的 Omni 提示词；由你在 Omni 中自行生成成片
 
 ## 工作流：三闸门审批
 
-这个 skill 的核心不是 prompt 模板，而是强制的三阶段审批，让你把注意力花在审美判断上，而不是烧生成费用：
+这个 skill 的核心不是直接视频生成，而是强制的三阶段审批，让你先把审美和参考帧确认好，再交给 Omni：
 
 1. **Gate 1 · 隐喻确认** — 只输出视觉隐喻方案（核心意思 / 关键物件 / 底色 / 组装顺序），不生成任何图片视频
 2. **Gate 2 · 静帧确认** — 确认后才生成彩色拼贴静帧 + contact sheet，再次等你确认
-3. **Gate 3 · 视频生成** — 静帧通过后自动用 `gemini-omni-flash-preview` 做首尾帧组装动画，附完整 QA（逐秒抽帧、首帧空场验证、尾帧对照）
+3. **Gate 3 · Omni 提示词交付** — 静帧通过后交付可复制的首尾帧组装动画提示词，以及 Image 1 / Image 2 的上传说明；不会调用 Omni 或生成视频
 
 批量模式下支持部分通过：只有确认过的条目进入下一阶段。
 
 ## 环境要求
 
-首次触发时 skill 会自动运行 `scripts/check_setup.sh` 自检，并针对缺失项给出配置指引。需要：
+此版本只需要生成静帧的能力：
 
 | 依赖 | 说明 |
 |------|------|
 | Codex 环境 | Gate 2 静帧生成依赖内置 `image_gen` 工具 |
-| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) 创建，视频生成按量计费 |
-| Python >= 3.10 | 用于视频生成脚本 |
-| `google-genai >= 2.10.0` | skill 会引导创建共享 venv `~/hyperframes-projects/.omni-venv/` |
-| ffmpeg / ffprobe | 首尾帧处理、去音轨、contact sheet |
+| Gemini Omni | 由你自行在 Omni 网页或应用中使用；本 skill 不读取 API key、不调用 API |
 
-视频生成脚本（`scripts/generate_video.py` + `scripts/upload_file.py`）已随 skill 自带，无需额外安装其他 skill。
+仓库内旧视频生成脚本仅为历史兼容保留，默认流程绝不执行它们。
 
 ## 安装
 
@@ -59,29 +56,26 @@ collage b-roll：很多人以为 AI 是来替你思考的，其实它更像一�
 
 触发词：`collage b-roll`、`纸拼贴 b-roll`、`半调拼贴`、`拼贴风格配画面`、`gbro-collage-broll`。
 
-然后按 Gate 1 → Gate 2 → Gate 3 逐步确认即可。批量给多句文稿也可以，每句一个隐喻一条成片。
+然后按 Gate 1 → Gate 2 → Gate 3 逐步确认即可。最后将两张参考图与交付的 prompt 复制到 Omni；批量给多句文稿也可以，每句一个隐喻和一份独立 prompt。
 
 ## 目录结构
 
 ```text
 gbro-collage-broll/
-├── SKILL.md                        # skill 主文档（三闸门协议 + prompt 模板 + QA 标准）
+├── SKILL.md                        # skill 主文档（三闸门协议 + Omni prompt 模板）
 ├── agents/openai.yaml              # Codex interface 配置
 ├── evals/evals.json                # 四条闸门行为评测
 └── scripts/
-    ├── check_setup.sh              # 首次使用环境自检
-    ├── generate_video.py           # Gemini Omni Flash 批量视频生成
-    ├── upload_file.py              # Files API 上传辅助
-    └── generate_veo_first_last.py  # 旧 Veo 链路（仅兼容保留，默认不用）
+    ├── check_setup.sh              # 旧版 Omni API 环境自检（默认流程不用）
+    ├── generate_video.py           # 旧版 Omni API 链路（默认流程不用）
+    ├── upload_file.py              # 旧版 Files API 辅助（默认流程不用）
+    └── generate_veo_first_last.py  # 旧 Veo 链路（默认流程不用）
 ```
 
 ## FAQ
 
 **为什么强制两次人工确认？**
-错误的隐喻或静帧直接进视频生成，浪费的是真金白银的 API 费用。Gate 1 改文字是免费的，Gate 2 重生一张图远比重跑一条视频便宜。
+错误的隐喻或静帧会让 Omni 的生成结果失控。Gate 1 和 Gate 2 先把方向确认好，最后才交付准确的参考帧说明和 prompt。
 
-**成片首帧边缘露出一点纸片？**
-轻微的可以接受；严格空场需求建议用可编辑时间线的动画工具补前段。
-
-**能换视频模型吗？**
-默认固定 `gemini-omni-flash-preview`，明确指定其他模型时才切换。
+**会自动生成视频吗？**
+不会。这个 skill 只生成静帧和 Omni prompt。你自己在 Omni 上传 Image 1（空白首帧）与 Image 2（完成尾帧）后生成视频。
